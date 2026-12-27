@@ -19,6 +19,26 @@
   const msgInput = $("#msg-input");
 
   const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+  // Optional TURN via URL params, e.g.
+  //   /?turn=turn:turn.example.com:3478&turnUser=alice&turnPass=secret#room
+  const qs = new URLSearchParams(location.search);
+  const turnUrl = qs.get("turn");
+  if (turnUrl && /^turns?:\/\//.test(turnUrl)) {
+    ICE_SERVERS.push({
+      urls: turnUrl,
+      username: qs.get("turnUser") || undefined,
+      credential: qs.get("turnPass") || undefined,
+    });
+  }
+
+  // WebRTC needs a secure context (HTTPS or localhost); plain HTTP on a LAN IP
+  // or public host makes browsers block RTCPeerConnection entirely.
+  if (!window.RTCPeerConnection) {
+    joinError.textContent = window.isSecureContext
+      ? "This browser does not support WebRTC."
+      : "WebRTC is blocked: this page is served over plain HTTP. Use localhost or an HTTPS deployment.";
+    joinBtn.disabled = true;
+  }
 
   let ws = null;
   let myId = null;
@@ -63,11 +83,14 @@
       peerList.appendChild(li);
     }
     peerCount.textContent = String(peers.size);
+    const failed = [...peers.values()].filter((p) => p.state === "failed").length;
     connStatus.textContent =
       peers.size === 0 ? "alone in room" :
       connected === peers.size ? `${connected} p2p connection${connected === 1 ? "" : "s"}` :
-      connected > 0 ? `${connected}/${peers.size} p2p` : "connecting…";
-    connStatus.className = "badge" + (connected === peers.size && peers.size > 0 ? " ok" : peers.size > 0 && connected === 0 ? " err" : "");
+      connected > 0 ? `${connected}/${peers.size} p2p` :
+      failed === peers.size ? "all connections failed (NAT too strict?)" :
+      "connecting…";
+    connStatus.className = "badge" + (connected === peers.size && peers.size > 0 ? " ok" : peers.size > 0 && connected === 0 && failed > 0 ? " err" : "");
   }
 
   // ---------- WebRTC ----------
@@ -79,16 +102,36 @@
   }
 
   function makePeer(id, name, initiator) {
+    const old = peers.get(id);
+    if (old) {
+      clearTimeout(old.timer);
+      try { old.pc.close(); } catch {}
+    }
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    const peer = { name, pc, dc: null, state: "connecting" };
+    // queue + chain: signaling messages must be applied in order, and ICE
+    // candidates must wait until the remote description is set.
+    const peer = {
+      name, pc, dc: null, state: "connecting", initiator,
+      retries: old ? old.retries : 0,
+      queue: [], chain: Promise.resolve(), remoteSet: false, timer: null,
+    };
     peers.set(id, peer);
+
+    peer.timer = setTimeout(() => {
+      if (peer.state === "connecting") onPeerFailed(id, "timeout");
+    }, CONNECT_TIMEOUT_MS);
 
     pc.onicecandidate = (e) => {
       if (e.candidate) signal(id, { candidate: e.candidate });
     };
 
     pc.onconnectionstatechange = () => {
-      if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
+      const s = pc.connectionState;
+      if (s === "connected") {
+        clearTimeout(peer.timer);
+      } else if (s === "failed") {
+        onPeerFailed(id, "ice");
+      } else if (s === "closed" && peer.state !== "connected") {
         peer.state = "failed";
         renderPeers();
       }
@@ -97,9 +140,10 @@
     const wireChannel = (dc) => {
       peer.dc = dc;
       dc.onopen = () => {
+        clearTimeout(peer.timer);
         peer.state = "connected";
         renderPeers();
-        addMessage(`${name} connected peer-to-peer`, "system", "system");
+        addMessage(`${peer.name} connected peer-to-peer`, "system", "system");
         dc.send(JSON.stringify({ type: "hello", name: myName }));
       };
       dc.onclose = () => {
@@ -132,24 +176,65 @@
     return peer;
   }
 
-  async function handleSignal(from, data) {
-    let peer = peers.get(from);
-    if (!peer) peer = makePeer(from, from, false);
+  const CONNECT_TIMEOUT_MS = 20000;
+  const MAX_RETRIES = 2;
 
-    try {
-      if (data.sdp) {
-        await peer.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-        if (data.sdp.type === "offer") {
-          const answer = await peer.pc.createAnswer();
-          await peer.pc.setLocalDescription(answer);
-          signal(from, { sdp: peer.pc.localDescription });
-        }
-      } else if (data.candidate) {
-        await peer.pc.addIceCandidate(new RTCIceCandidate(data.candidate));
-      }
-    } catch (err) {
-      console.error("signaling error", err);
+  function onPeerFailed(id, reason) {
+    const peer = peers.get(id);
+    if (!peer || peer.state === "failed" || peer.state === "retrying") return;
+    clearTimeout(peer.timer);
+    if (peer.initiator && peer.retries < MAX_RETRIES) {
+      peer.retries++;
+      peer.state = "retrying";
+      renderPeers();
+      addMessage(`Connection to ${peer.name} failed (${reason}) — retry ${peer.retries}/${MAX_RETRIES}…`, "system", "system");
+      setTimeout(() => {
+        const p = peers.get(id);
+        if (p && p.state !== "connected") makePeer(id, p.name, true);
+      }, 1000 + Math.random() * 1000);
+    } else {
+      peer.state = "failed";
+      try { peer.pc.close(); } catch {}
+      renderPeers();
+      addMessage(`Connection to ${peer.name} failed (${reason}). If both sides are behind strict/symmetric NAT, a TURN server is required — see README.`, "system", "system");
     }
+  }
+
+  function handleSignal(from, data) {
+    let peer = peers.get(from);
+    if (!peer) {
+      peer = makePeer(from, from, false);
+    } else if (data.sdp && data.sdp.type === "offer" && peer.state === "failed") {
+      // Remote side restarted the connection; rebuild as responder.
+      peer = makePeer(from, peer.name, false);
+    }
+
+    peer.queue.push(data);
+    peer.chain = peer.chain.then(async () => {
+      while (peer.queue.length) {
+        const item = peer.queue.shift();
+        try {
+          if (item.sdp) {
+            await peer.pc.setRemoteDescription(new RTCSessionDescription(item.sdp));
+            peer.remoteSet = true;
+            if (item.sdp.type === "offer") {
+              const answer = await peer.pc.createAnswer();
+              await peer.pc.setLocalDescription(answer);
+              signal(from, { sdp: peer.pc.localDescription });
+            }
+          } else if (item.candidate) {
+            if (!peer.remoteSet) {
+              // Candidates must not be applied before the remote description.
+              peer.queue.unshift(item);
+              break;
+            }
+            await peer.pc.addIceCandidate(new RTCIceCandidate(item.candidate));
+          }
+        } catch (err) {
+          console.error("signaling error", err);
+        }
+      }
+    });
   }
 
   // ---------- Signaling socket ----------
@@ -175,6 +260,7 @@
         const p = peers.get(msg.id);
         if (p) {
           addMessage(`${p.name} left the room`, "system", "system");
+          clearTimeout(p.timer);
           p.pc.close();
           peers.delete(msg.id);
           renderPeers();

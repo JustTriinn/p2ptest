@@ -71,6 +71,22 @@ const ICE_SERVERS = [
 
 Note that TURN relays traffic when direct P2P fails, so it is a fallback, not the default path.
 
+You can also pass a TURN server per-session via URL params (no code change):
+
+```
+https://your-host/?turn=turn:turn.example.com:3478&turnUser=USER&turnPass=PASS#room-name
+```
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| Peers visible but all stuck on "connecting", then "failed" | Both sides behind symmetric NAT or UDP blocked → add a TURN server (above). |
+| "WebRTC is blocked" on the join screen | Page served over plain HTTP from a non-localhost origin. Browsers require HTTPS (secure context) for WebRTC. |
+| Old behavior after redeploy | Hard-refresh (Ctrl/Cmd+Shift+R) — the browser cached the old `app.js`. |
+| Works on LAN, fails over internet | Expected for strict NATs without TURN; STUN-only covers most home networks, not all. |
+| Messages say "(not delivered)" | No data channel is open yet — watch the peer sidebar; `p2p` (green) means delivered. |
+
 ## Project structure
 
 ```
