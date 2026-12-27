@@ -1,0 +1,23 @@
+{
+  "name": "p2p-chatroom",
+  "version": "1.0.0",
+  "description": "A simple peer-to-peer chatroom over the internet using WebRTC data channels",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "p2p",
+    "webrtc",
+    "chat",
+    "chatroom",
+    "datachannel"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

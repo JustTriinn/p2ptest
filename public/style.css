@@ -1,0 +1,167 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0f1220;
+  --panel: #181c2f;
+  --panel2: #1f2440;
+  --text: #e8eaf6;
+  --muted: #9aa0c3;
+  --accent: #6c7bff;
+  --green: #3ddc84;
+  --red: #ff6b6b;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+}
+
+.hidden { display: none !important; }
+
+/* Join screen */
+#join-screen {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card {
+  background: var(--panel);
+  padding: 2.5rem;
+  border-radius: 16px;
+  width: min(400px, 90vw);
+  box-shadow: 0 12px 40px rgba(0,0,0,.4);
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+}
+
+.card h1 { margin-bottom: .3rem; }
+.subtitle { color: var(--muted); font-size: .9rem; margin-bottom: 1rem; }
+
+.card label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+
+.card input {
+  background: var(--panel2);
+  border: 1px solid #2c3357;
+  border-radius: 8px;
+  padding: .7rem .9rem;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.card input:focus { outline: 2px solid var(--accent); }
+
+#join-btn {
+  margin-top: 1rem;
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  padding: .8rem;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#join-btn:hover { filter: brightness(1.1); }
+
+.error { color: var(--red); font-size: .85rem; min-height: 1.2em; }
+
+/* Chat screen */
+#chat-screen { display: flex; flex-direction: column; height: 100vh; }
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: .8rem 1.2rem;
+  background: var(--panel);
+  border-bottom: 1px solid #262c4a;
+}
+
+.badge {
+  margin-left: .6rem;
+  font-size: .75rem;
+  padding: .15rem .55rem;
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--muted);
+}
+.badge.ok { color: var(--green); }
+.badge.err { color: var(--red); }
+
+#leave-btn {
+  background: transparent;
+  border: 1px solid #3a4170;
+  color: var(--muted);
+  border-radius: 8px;
+  padding: .4rem .9rem;
+  cursor: pointer;
+}
+#leave-btn:hover { color: var(--red); border-color: var(--red); }
+
+main { flex: 1; display: flex; min-height: 0; }
+
+aside {
+  width: 220px;
+  background: var(--panel);
+  border-right: 1px solid #262c4a;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+aside h2 { font-size: .8rem; text-transform: uppercase; color: var(--muted); letter-spacing: .06em; margin-bottom: .8rem; }
+
+#peer-list { list-style: none; }
+#peer-list li {
+  padding: .45rem .6rem;
+  border-radius: 8px;
+  font-size: .95rem;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+#peer-list li .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+#peer-list li.p2p .dot { background: var(--green); }
+#peer-list li .via { font-size: .7rem; color: var(--muted); margin-left: auto; }
+
+#chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+#messages { flex: 1; overflow-y: auto; padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: .55rem; }
+
+.msg { max-width: 72%; padding: .55rem .85rem; border-radius: 12px; background: var(--panel2); font-size: .95rem; word-wrap: break-word; }
+.msg .meta { font-size: .75rem; color: var(--muted); margin-bottom: .15rem; }
+.msg.mine { align-self: flex-end; background: var(--accent); }
+.msg.mine .meta { color: rgba(255,255,255,.75); }
+.msg.system { align-self: center; background: transparent; color: var(--muted); font-size: .8rem; padding: .2rem; }
+
+#send-form { display: flex; gap: .6rem; padding: .8rem 1.2rem; background: var(--panel); border-top: 1px solid #262c4a; }
+
+#msg-input {
+  flex: 1;
+  background: var(--panel2);
+  border: 1px solid #2c3357;
+  border-radius: 8px;
+  padding: .7rem .9rem;
+  color: var(--text);
+  font-size: 1rem;
+}
+#msg-input:focus { outline: 2px solid var(--accent); }
+
+#send-form button {
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  padding: 0 1.4rem;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+#send-form button:hover { filter: brightness(1.1); }
+
+@media (max-width: 640px) {
+  aside { display: none; }
+}

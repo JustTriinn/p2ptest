@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P2P Chatroom</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="join-screen">
+    <div class="card">
+      <h1>🔗 P2P Chatroom</h1>
+      <p class="subtitle">Direct peer-to-peer chat over WebRTC data channels.<br/>Messages never pass through the server.</p>
+      <label for="name-input">Nickname</label>
+      <input id="name-input" type="text" maxlength="32" placeholder="e.g. alice" autocomplete="off" />
+      <label for="room-input">Room</label>
+      <input id="room-input" type="text" maxlength="64" placeholder="e.g. lobby" autocomplete="off" />
+      <button id="join-btn">Join Room</button>
+      <p id="join-error" class="error"></p>
+    </div>
+  </div>
+
+  <div id="chat-screen" class="hidden">
+    <header>
+      <div>
+        <strong id="room-title"></strong>
+        <span id="conn-status" class="badge">connecting…</span>
+      </div>
+      <button id="leave-btn">Leave</button>
+    </header>
+    <main>
+      <aside>
+        <h2>Peers <span id="peer-count">0</span></h2>
+        <ul id="peer-list"></ul>
+      </aside>
+      <section id="chat">
+        <div id="messages"></div>
+        <form id="send-form">
+          <input id="msg-input" type="text" maxlength="4000" placeholder="Type a message…" autocomplete="off" />
+          <button type="submit">Send</button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
