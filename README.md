@@ -1,6 +1,22 @@
 # 🔗 P2P Chatroom
 
+[![CI](https://github.com/JustTriinn/p2ptest/actions/workflows/ci.yml/badge.svg)](https://github.com/JustTriinn/p2ptest/actions/workflows/ci.yml)
+
 A simple peer-to-peer chatroom that works over the internet. Peers discover each other through a tiny WebSocket **signaling server**, but all chat messages travel **directly between browsers** over WebRTC data channels — the server never sees your conversation.
+
+## Deploy it in one click
+
+No API keys, no database, no environment secrets. The repo is ready to deploy as-is:
+
+| Platform | Deploy | Notes |
+|---|---|---|
+| Render | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/JustTriinn/p2ptest) | Uses [`render.yaml`](render.yaml); free plan works (WebSocket supported, HTTPS automatic). Free instances sleep after inactivity. |
+| Fly.io | [![Deploy on Fly.io](https://fly.io/public/images/deploy-button.svg)](https://fly.io/launch?repo=https://github.com/JustTriinn/p2ptest) | Uses [`fly.toml`](fly.toml); requires the `flyctl` CLI for the launch flow. |
+| Railway / any Docker host | — | Auto-detects the [`Dockerfile`](Dockerfile): `docker build -t p2p-chatroom . && docker run -p 3000:3000 p2p-chatroom` |
+
+> **Run a single instance.** Room state lives in server memory, so peers must hit the same process. Don't scale horizontally without adding a shared pub/sub (e.g. Redis) for signaling.
+
+After deploying, share the URL — others can deep-link straight into a room with a hash: `https://your-host/#my-room`.
 
 ## How it works
 
@@ -37,9 +53,9 @@ PORT=8080 npm start
 
 ## Using it over the internet
 
-- Deploy the signaling server anywhere with a public address (a small VPS, Fly.io, Render, Railway, etc.).
-- Put it behind HTTPS/WSS (most platforms do this automatically; otherwise use a reverse proxy like Caddy/nginx). Browsers require a secure context for WebRTC on remote origins.
-- Share the URL. Others can deep-link straight into a room with a hash: `https://your-host/#my-room`.
+Use one of the one-click options above, or run the Docker image on any VPS behind a reverse proxy (Caddy/nginx). Browsers require a **secure context (HTTPS/WSS)** for WebRTC on remote origins — Render and Fly provide this automatically.
+
+CI runs the smoke tests on every push (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and [`test/smoke.js`](test/smoke.js)).
 
 ### NAT traversal notes
 
@@ -60,6 +76,11 @@ Note that TURN relays traffic when direct P2P fails, so it is a fallback, not th
 ```
 ├── server.js          # HTTP static file server + WebSocket signaling relay
 ├── package.json
+├── Dockerfile         # container image (also used by Railway etc.)
+├── render.yaml        # Render blueprint (one-click deploy)
+├── fly.toml           # Fly.io app config (one-click launch)
+├── .github/workflows/ci.yml   # smoke tests on every push
+├── test/smoke.js      # signaling + HTTP smoke tests
 └── public/
     ├── index.html     # Join screen + chat UI
     ├── style.css

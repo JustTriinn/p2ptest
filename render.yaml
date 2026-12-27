@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: p2p-chatroom
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 20
