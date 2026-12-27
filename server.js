@@ -7,6 +7,23 @@ const { WebSocketServer } = require("ws");
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, "public");
 
+// ICE config handed to every client on join. STUN by default; set TURN_URL
+// (plus TURN_USERNAME/TURN_PASSWORD) to add a coturn relay — see turn/.
+const ICE_SERVERS = (process.env.STUN_URLS || "stun:stun.l.google.com:19302")
+  .split(",")
+  .map((url) => url.trim())
+  .filter(Boolean)
+  .map((urls) => ({ urls }));
+
+if (process.env.TURN_URL) {
+  ICE_SERVERS.push({
+    urls: process.env.TURN_URL,
+    username: process.env.TURN_USERNAME || undefined,
+    credential: process.env.TURN_PASSWORD || undefined,
+  });
+  console.log(`[turn] relay configured: ${process.env.TURN_URL}`);
+}
+
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -69,10 +86,11 @@ wss.on("connection", (ws) => {
       ws.room = room;
       ws.name = name;
 
-      // Tell the newcomer about existing peers.
+      // Tell the newcomer about existing peers and the ICE config to use.
       send(ws, {
         type: "joined",
         id,
+        iceServers: ICE_SERVERS,
         peers: [...peers.entries()].map(([pid, pws]) => ({ id: pid, name: pws.name })),
       });
 

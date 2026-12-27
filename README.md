@@ -60,22 +60,21 @@ CI runs the smoke tests on every push (see [`.github/workflows/ci.yml`](.github/
 ### NAT traversal notes
 
 - Public STUN (`stun.l.google.com`) is configured by default and handles most home/office NATs.
-- Peers behind **symmetric NATs** (some corporate/mobile networks) may fail to connect directly. For those cases, add a TURN server to `ICE_SERVERS` in [`public/app.js`](public/app.js) — e.g. a free/self-hosted [coturn](https://github.com/coturn/coturn) instance:
+- Peers behind **symmetric NATs** (some corporate/mobile networks) may fail to connect directly — the UI will say so explicitly after retries ("failed — TURN required"). For those cases, run a TURN relay and configure the server with it:
 
-```js
-const ICE_SERVERS = [
-  { urls: "stun:stun.l.google.com:19302" },
-  { urls: "turn:your-turn-server:3478", username: "user", credential: "pass" },
-];
+```bash
+# 1. Start coturn on any VPS with a public IPv4 (UDP open):
+cd turn && docker compose up -d      # config: turn/.env, docs: turn/README.md
+
+# 2. Give the signaling server the relay credentials, then redeploy:
+TURN_URL=turn:<vps-ip>:3478
+TURN_USERNAME=<from turn/.env>
+TURN_PASSWORD=<from turn/.env>
 ```
 
-Note that TURN relays traffic when direct P2P fails, so it is a fallback, not the default path.
+Every client then receives the full ICE config automatically when joining — no per-user setup. (Render users: dashboard → Environment. The `render.yaml` declares these vars as optional.)
 
-You can also pass a TURN server per-session via URL params (no code change):
-
-```
-https://your-host/?turn=turn:turn.example.com:3478&turnUser=USER&turnPass=PASS#room-name
-```
+TURN relays traffic only when direct P2P fails, so it is a fallback, not the default path. As a last resort (e.g. app hosted statically), you can also pass a relay via URL params: `https://your-host/?turn=turn:host:3478&turnUser=USER&turnPass=PASS#room`.
 
 ## Troubleshooting
 
@@ -95,6 +94,7 @@ https://your-host/?turn=turn:turn.example.com:3478&turnUser=USER&turnPass=PASS#r
 ├── Dockerfile         # container image (also used by Railway etc.)
 ├── render.yaml        # Render blueprint (one-click deploy)
 ├── fly.toml           # Fly.io app config (one-click launch)
+├── turn/              # coturn compose file + setup guide (optional relay)
 ├── .github/workflows/ci.yml   # smoke tests on every push
 ├── test/smoke.js      # signaling + HTTP smoke tests
 └── public/

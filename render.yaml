@@ -9,3 +9,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20
+      # Optional: set these in the Render dashboard after connecting a coturn
+      # server (see turn/README.md). sync:false keeps them out of source control.
+      - key: TURN_URL
+        sync: false
+      - key: TURN_USERNAME
+        sync: false
+      - key: TURN_PASSWORD
+        sync: false

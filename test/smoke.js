@@ -1,6 +1,8 @@
 const WebSocket = require("ws");
 
-const URL = "ws://localhost:3000/ws";
+const URL = process.env.WS_URL || "ws://localhost:3000/ws";
+const HTTP = process.env.HTTP_URL || "http://localhost:3000";
+const EXPECT_TURN = process.env.EXPECT_TURN === "1";
 const results = [];
 let failures = 0;
 
@@ -11,14 +13,14 @@ function check(name, cond, extra = "") {
 
 async function httpChecks() {
   for (const [path, expect] of [["/", "P2P Chatroom"], ["/app.js", "RTCPeerConnection"], ["/style.css", "--bg"]]) {
-    const res = await fetch(`http://localhost:3000${path}`);
+    const res = await fetch(`${HTTP}${path}`);
     const text = await res.text();
     check(`GET ${path} -> 200`, res.status === 200);
     check(`GET ${path} contains "${expect}"`, text.includes(expect));
   }
-  const res404 = await fetch("http://localhost:3000/nope.html");
+  const res404 = await fetch(`${HTTP}/nope.html`);
   check("GET /nope.html -> 404", res404.status === 404);
-  const resTraversal = await fetch("http://localhost:3000/../server.js");
+  const resTraversal = await fetch(`${HTTP}/../server.js`);
   check("path traversal blocked", !(await resTraversal.text()).includes("WebSocketServer"));
 }
 
@@ -55,6 +57,16 @@ async function main() {
   const joined = await waitFor(alice, (m) => m.type === "joined");
   check("alice joined, gets id", typeof joined.id === "string" && joined.id.length > 0);
   check("alice sees empty room", Array.isArray(joined.peers) && joined.peers.length === 0);
+  check("joined.iceServers includes STUN",
+    Array.isArray(joined.iceServers) && joined.iceServers.some((s) => String(s.urls).startsWith("stun:")),
+    JSON.stringify(joined.iceServers));
+  check(EXPECT_TURN ? "joined.iceServers includes TURN" : "no TURN advertised (unset env)",
+    Array.isArray(joined.iceServers) &&
+      joined.iceServers.some((s) => String(s.urls).startsWith("turn:")) === EXPECT_TURN);
+  if (EXPECT_TURN) {
+    const turn = joined.iceServers.find((s) => String(s.urls).startsWith("turn:"));
+    check("TURN carries username+credential", turn.username === "chat" && turn.credential === "s3cret");
+  }
 
   const bob = await client("bob");
   send(bob, { type: "join", name: "bob", room: "test-room" });

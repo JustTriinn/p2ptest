@@ -18,17 +18,20 @@
   const sendForm = $("#send-form");
   const msgInput = $("#msg-input");
 
-  const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
-  // Optional TURN via URL params, e.g.
+  // ICE config: default STUN; the signaling server sends its full list
+  // (including TURN, if configured) in the "joined" message. URL params
+  // override everything, for clients hosted without a configurable server:
   //   /?turn=turn:turn.example.com:3478&turnUser=alice&turnPass=secret#room
+  let iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
   const qs = new URLSearchParams(location.search);
   const turnUrl = qs.get("turn");
-  if (turnUrl && /^turns?:\/\//.test(turnUrl)) {
-    ICE_SERVERS.push({
+  const turnFromUrl = Boolean(turnUrl && /^turns?:\/\//.test(turnUrl));
+  if (turnFromUrl) {
+    iceServers = iceServers.concat([{
       urls: turnUrl,
       username: qs.get("turnUser") || undefined,
       credential: qs.get("turnPass") || undefined,
-    });
+    }]);
   }
 
   // WebRTC needs a secure context (HTTPS or localhost); plain HTTP on a LAN IP
@@ -107,7 +110,7 @@
       clearTimeout(old.timer);
       try { old.pc.close(); } catch {}
     }
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    const pc = new RTCPeerConnection({ iceServers });
     // queue + chain: signaling messages must be applied in order, and ICE
     // candidates must wait until the remote description is set.
     const peer = {
@@ -251,6 +254,12 @@
 
       if (msg.type === "joined") {
         myId = msg.id;
+        if (!turnFromUrl && Array.isArray(msg.iceServers) && msg.iceServers.length) {
+          iceServers = msg.iceServers;
+        }
+        if (iceServers.some((s) => String(s.urls || "").startsWith("turn"))) {
+          addMessage("TURN relay is configured — strict/symmetric-NAT peers can connect too.", "system", "system");
+        }
         for (const p of msg.peers) makePeer(p.id, p.name, true);
         renderPeers();
       } else if (msg.type === "peer-joined") {
